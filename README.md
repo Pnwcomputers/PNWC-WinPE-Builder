@@ -1,5 +1,9 @@
 # 🛠️ PNWC WinPE Builder
 
+<p align="center">
+  <img src="./docs/images/pnwc-winpe-builder-header.webp" alt="PNWC WinPE Builder banner with Pacific Northwest mountains and a Windows recovery USB drive" width="900">
+</p>
+
 <p align="center"><strong>PACIFIC NORTHWEST COMPUTERS</strong></p>
 
 <p align="center"><strong>Windows Deployment & Recovery · Offline Triage · Build Your Own Boot Media</strong></p>
