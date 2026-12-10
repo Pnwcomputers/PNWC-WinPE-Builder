@@ -721,7 +721,7 @@ function Get-PnwcUtilityPath([string]$Project, [string]$Name) {
     return Join-Path 'X:\Windows\System32' $Name
 }
 function Get-CaseArguments([string]$ScriptPath) {
-    if (-not $Case) { return @() }
+    if (-not $Case) { return @('-ReportDir', $LogRoot) }
     $tokens = $null; $errors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($ScriptPath, [ref]$tokens, [ref]$errors)
     $names = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
@@ -810,7 +810,7 @@ while ($true) {
             $recovery = Get-PnwcUtilityPath SystemTester 'SystemTester-Recovery.ps1'
             if (Test-Path -LiteralPath $recovery -PathType Leaf) {
                 try { $caseArguments = @(Get-CaseArguments $recovery) } catch { Write-Warning $_; continue }
-                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir (Get-ReportRoot) @caseArguments
+                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery @caseArguments
                 Write-Host "SystemTester Recovery exit: $LASTEXITCODE"
                 if ($LogRoot -like 'X:\*') { Write-Warning 'RAM reports are lost on reboot. Export needed reports to approved media.' }
                 Read-Host 'Enter to continue' | Out-Null
@@ -830,7 +830,7 @@ while ($true) {
                         Write-Warning 'Choose a separate report destination; selected drive matches the log drive.'
                     } else {
                         try { $caseArguments = @(Get-CaseArguments $recovery) } catch { Write-Warning $_; continue }
-                        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir (Get-ReportRoot) -OfflineDrive $drive @caseArguments
+                        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -OfflineDrive $drive @caseArguments
                         Write-Host "Offline inventory exit: $LASTEXITCODE"
                     }
                 } else { Write-Warning 'This image contains an older Recovery Edition without offline inventory.' }

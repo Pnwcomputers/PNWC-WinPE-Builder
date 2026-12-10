@@ -42,14 +42,16 @@ case-selection attempt preserves the previously displayed active case.
 
 ## Read-only recovery diagnostics
 
-With a reviewed candidate SystemTester directory and an existing report target:
+With a reviewed candidate SystemTester directory, choose case mode:
 
 ```powershell
-.\SystemTester-Recovery.ps1 -ReportDir F:\Reports -OfflineDrive E: `
+.\SystemTester-Recovery.ps1 -OfflineDrive E: `
   -CaseRoot F:\Cases -CaseId PNWC-20261210-001
 ```
 
 Case mode places reports below the case; standalone `ReportDir` behavior remains.
+These output selectors are mutually exclusive. Without case mode, use
+`-ReportDir F:\Reports` with an existing directory.
 The selected source must differ from the report drive. This records a Windows
 installation candidate, BitLocker provider status, EFS attribute sample,
 OEM INF metadata, event records and crash-file metadata. Providers may be absent
