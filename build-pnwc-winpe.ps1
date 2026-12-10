@@ -240,7 +240,18 @@ function Invoke-Adk([string]$CommandLine) {
     Write-Host "   $CommandLine" -ForegroundColor DarkGray
     $cmdFile = Join-Path $env:TEMP ("pnwcpe-{0}.cmd" -f [guid]::NewGuid())
     Set-Content -Path $cmdFile -Encoding Ascii -Value "@echo off`r`ncall `"$DandI`" >nul`r`nif errorlevel 1 exit /b %ERRORLEVEL%`r`n$CommandLine`r`nexit /b %ERRORLEVEL%"
-    try { & cmd.exe /c "`"$cmdFile`""; $rc = $LASTEXITCODE } finally { Remove-Item $cmdFile -ErrorAction SilentlyContinue }
+    # Windows PowerShell turns redirected native stderr into ErrorRecords.
+    # oscdimg writes normal progress there; only the native exit code decides
+    # success. Render both streams as transcript text and restore the caller.
+    $previousErrorAction = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & cmd.exe /c "`"$cmdFile`"" 2>&1 | ForEach-Object { Write-Host $_.ToString() }
+        $rc = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+        Remove-Item -LiteralPath $cmdFile -ErrorAction SilentlyContinue
+    }
     if ($rc -ne 0) { throw "Failed ($rc): $CommandLine" }
 }
 #endregion
