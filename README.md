@@ -144,6 +144,47 @@ Commercial entitlements and redistribution rights remain your responsibility.
 
 <a id="usb-and-vhd-output"></a>
 
+## PNWC technician toolkit workflow
+
+The optional SystemTester and Fix-DriveAccess integrations accept reviewed local
+scripts and independently established SHA-256 values. The builder never executes
+these scripts on the build host. An embedded utility manifest records their
+hashes, also written to the build log directory.
+
+To stage a utility by immutable Git commit, use `Get-PnwcUtility.ps1` with
+`-Utility SystemTester` or `-Utility Fix-DriveAccess`, a full 40-character
+`-Commit`, a trusted 64-character `-ExpectedSha256`, and an existing
+`-DestinationDirectory`. Downloads are explicit, never executed, and do not
+replace an existing file. Independently review the exact downloaded source;
+matching a hash alone does not establish trust.
+
+To include the optional drive access assessment, add
+`-FixDriveAccessPath C:\Reviewed\Fix-DriveAccess.ps1 -FixDriveAccessSha256 <reviewed-hash>`
+to the documented build command. Use a reviewed, tested version of
+[Fix-DriveAccess](https://github.com/Pnwcomputers/Fix-DriveAccess).
+The experimental **A** launcher entry uses Report only and requires explicit
+source selection and confirmation. It does not authorize Repair or Rescue.
+The selected source and report drive must have different drive letters.
+Drive-letter aliasing is not a physical write blocker. Do not use unvalidated
+scripts on client drives.
+
+**O** selects an offline Windows drive for the newer SystemTester Recovery
+Edition (see [PR #35](https://github.com/Pnwcomputers/SystemTester/pull/35));
+an older embedded script is detected and refused for this action.
+**M** displays the build's utility hash manifest. **W** displays a checklist
+for recovery, verification, approved installation and post-boot provisioning.
+[DeployWorkstation](https://github.com/Pnwcomputers/DeployWorkstation) runs
+only in the installed full Windows environment, not inside WinPE.
+
+### Validation gate
+
+On expendable VM disks, test omitted utilities, wrong hash rejection, pinned
+download mismatch, report-only access, missing providers, distinct report
+folders, and separate log/source volumes. Confirm that the utility manifest
+matches the embedded bytes. Verify the ISO and writable-media boots and export
+needed RAM reports before rebooting. Recovery and permission modifications
+remain outside this integration's runtime validation.
+
 ## Optional: SystemTester Recovery Edition
 
 Include the deployment/recovery companion from [SystemTester](https://github.com/Pnwcomputers/SystemTester)
