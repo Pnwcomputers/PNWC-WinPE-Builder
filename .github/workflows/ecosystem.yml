@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Pnwcomputers/DeployWorkstation
-          ref: 535729d4f70e0e26336b8b0aa465a76912bcab5f
+          ref: d6b1ac952a670ead8d1d6267dbc75d4a99f863a8
           path: DeployWorkstation
           persist-credentials: false
       - name: Fixture integration on Windows PowerShell 5.1
