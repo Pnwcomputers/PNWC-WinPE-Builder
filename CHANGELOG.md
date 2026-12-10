@@ -10,7 +10,8 @@
   commit, missing checkout and uncommitted edits.
 - Re-pin candidates to SystemTester `2f6de1f` (Recovery 1.2.0 crash/boot evidence)
   and Fix-DriveAccess `b497412` (verified recovery 1.1.0 `-RecordUnsupported`).
-  These are unmerged pull-request heads and must be re-pinned after merge.
+  Re-pinned after merge to SystemTester `c68406e` and Fix-DriveAccess `edc0ddb`
+  (main); locked file bytes are identical to the pre-merge heads.
 - Operations manual: new offline evidence, record-mode recovery exits 0/10/20/40,
   pin verification and the local `-AllowUnpinnedCheckouts` switch.
 - No ADK build, VM or physical WinPE boot, or physical recovery was performed.
