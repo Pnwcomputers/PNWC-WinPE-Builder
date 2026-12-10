@@ -15,6 +15,8 @@ foreach ($file in @('PNWC.Toolkit.psm1','stage-result.schema.json','Test-PnwcToo
     }
 }
 $suites = @(
+    (Join-Path $builder 'tests\BuildReadiness.Tests.ps1'),
+    (Join-Path $builder 'tests\LauncherIntegration.Tests.ps1'),
     (Join-Path $builder 'toolkit\Test-PnwcToolkit.ps1'),
     (Join-Path $builder 'tests\ToolkitRelease.Tests.ps1'),
     (Join-Path $CheckoutRoot 'SystemTester\tests\reporting.Tests.ps1'),

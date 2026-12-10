@@ -6,6 +6,10 @@ The initial release is an alpha source recipe. Parser checks and safety-helper t
 
 ## Automated checks
 
+For the first VMware trial, use the [build and VM handoff](VMWARE-VM-TEST.md).
+Run `Test-PnwcBuildReadiness.ps1` before an elevated ISO build. File presence and
+bundle hash checks do not establish servicing or boot compatibility.
+
 Run both scripts from the repository root in Windows PowerShell 5.1 and PowerShell 7:
 
 ```powershell

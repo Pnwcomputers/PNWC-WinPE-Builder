@@ -16,19 +16,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Pnwcomputers/SystemTester
-          ref: 4d5b251d0331c1de0322889d8f37809e50823fe7
+          ref: 1d45f3f5707d42935c4ad86159f4b80afcc115cd
           path: SystemTester
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Pnwcomputers/Fix-DriveAccess
-          ref: 6e9e0c17a1748967fc8de85ab9401a8736c48d7d
+          ref: 819308dabc2babede3e27c9a43b8257b3bb3d684
           path: Fix-DriveAccess
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Pnwcomputers/DeployWorkstation
-          ref: d6b1ac952a670ead8d1d6267dbc75d4a99f863a8
+          ref: 88b1dd993399c4eb42521b08884185d8e2f46ba7
           path: DeployWorkstation
           persist-credentials: false
       - name: Fixture integration on Windows PowerShell 5.1
