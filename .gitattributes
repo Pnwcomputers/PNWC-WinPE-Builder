@@ -7,3 +7,6 @@
 *.json text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+
+# Preserve identical vendored contract bytes across all toolkit repositories.
+toolkit/* -text -eol

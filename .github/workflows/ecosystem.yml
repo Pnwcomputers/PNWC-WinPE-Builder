@@ -1,0 +1,39 @@
+name: Pinned ecosystem regression
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ecosystem:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: PNWC-WinPE-Builder
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Pnwcomputers/SystemTester
+          ref: d959c1a2f280437b1531d848c3aa1456c770d8fb
+          path: SystemTester
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Pnwcomputers/Fix-DriveAccess
+          ref: 85fec760c0c070ba5c94c44a288a4edc019cc70c
+          path: Fix-DriveAccess
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Pnwcomputers/DeployWorkstation
+          ref: f453d117f2c3f608f716396774508b9291839569
+          path: DeployWorkstation
+          persist-credentials: false
+      - name: Fixture integration on Windows PowerShell 5.1
+        shell: powershell
+        run: ./PNWC-WinPE-Builder/tests/Invoke-EcosystemTests.ps1
+      - name: Fixture integration on PowerShell 7
+        shell: pwsh
+        run: ./PNWC-WinPE-Builder/tests/Invoke-EcosystemTests.ps1

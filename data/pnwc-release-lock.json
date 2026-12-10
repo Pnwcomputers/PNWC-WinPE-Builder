@@ -1,0 +1,91 @@
+{
+    "schemaVersion":  1,
+    "channel":  "candidate",
+    "projects":  [
+                     {
+                         "name":  "SystemTester",
+                         "repository":  "Pnwcomputers/SystemTester",
+                         "commit":  "d959c1a2f280437b1531d848c3aa1456c770d8fb",
+                         "files":  [
+                                       {
+                                           "path":  "SystemTester-Recovery.ps1",
+                                           "sha256":  "9a783745907bec3cec6b165f65ac9550e399bbadee8727364983adc3ce16298d"
+                                       },
+                                       {
+                                           "path":  "SystemTester-Offline.psm1",
+                                           "sha256":  "d5abe45900ca7d00dfe98ac03edace38586f61b6dbde0bc50215b49622d647bf"
+                                       },
+                                       {
+                                           "path":  "SystemTester.ps1",
+                                           "sha256":  "a5da5eeb6f9a895128b975f2c07fa8a818aaf6b9b37c8b2d86d7d4977a0274ba"
+                                       },
+                                       {
+                                           "path":  "toolkit/PNWC.Toolkit.psm1",
+                                           "sha256":  "01d6fc4ae28dd1144c7b6a11445ea8549b3107ca66af4f631ecd098d801e8ae3"
+                                       },
+                                       {
+                                           "path":  "toolkit/stage-result.schema.json",
+                                           "sha256":  "36c82250bb1334027c521021bc6cf3902662d58fb51ba65bce62e04493642a47"
+                                       },
+                                       {
+                                           "path":  "toolkit/Test-PnwcToolkit.ps1",
+                                           "sha256":  "832f3d826cf7e69fd0ae2beb104f742e62efbca077a6c2d2f119b2dd4ad552e8"
+                                       }
+                                   ]
+                     },
+                     {
+                         "name":  "Fix-DriveAccess",
+                         "repository":  "Pnwcomputers/Fix-DriveAccess",
+                         "commit":  "85fec760c0c070ba5c94c44a288a4edc019cc70c",
+                         "files":  [
+                                       {
+                                           "path":  "Fix-DriveAccess.ps1",
+                                           "sha256":  "123c87249add135e648984c3979ceac8b16c38f9f5b05907e56bd177c0811e7a"
+                                       },
+                                       {
+                                           "path":  "Invoke-VerifiedRecovery.ps1",
+                                           "sha256":  "89a08b1b2b43f1341d8ca74547027b8a3420d2fecd385075632787cce1e0628f"
+                                       },
+                                       {
+                                           "path":  "recovery/PNWC.VerifiedRecovery.psm1",
+                                           "sha256":  "329ab9234912859e21e41c00547189f914e0435a0ce86a43cce7d409661ff5e3"
+                                       },
+                                       {
+                                           "path":  "toolkit/PNWC.Toolkit.psm1",
+                                           "sha256":  "01d6fc4ae28dd1144c7b6a11445ea8549b3107ca66af4f631ecd098d801e8ae3"
+                                       },
+                                       {
+                                           "path":  "toolkit/stage-result.schema.json",
+                                           "sha256":  "36c82250bb1334027c521021bc6cf3902662d58fb51ba65bce62e04493642a47"
+                                       },
+                                       {
+                                           "path":  "toolkit/Test-PnwcToolkit.ps1",
+                                           "sha256":  "832f3d826cf7e69fd0ae2beb104f742e62efbca077a6c2d2f119b2dd4ad552e8"
+                                       }
+                                   ]
+                     },
+                     {
+                         "name":  "DeployWorkstation",
+                         "repository":  "Pnwcomputers/DeployWorkstation",
+                         "commit":  "f453d117f2c3f608f716396774508b9291839569",
+                         "files":  [
+                                       {
+                                           "path":  "DeployWorkstation.ps1",
+                                           "sha256":  "23867aa373cf7f95056018a07b2ef9c7cd593bdf3b5c99130acf8dfb96a79890"
+                                       },
+                                       {
+                                           "path":  "toolkit/PNWC.Toolkit.psm1",
+                                           "sha256":  "01d6fc4ae28dd1144c7b6a11445ea8549b3107ca66af4f631ecd098d801e8ae3"
+                                       },
+                                       {
+                                           "path":  "toolkit/stage-result.schema.json",
+                                           "sha256":  "36c82250bb1334027c521021bc6cf3902662d58fb51ba65bce62e04493642a47"
+                                       },
+                                       {
+                                           "path":  "toolkit/Test-PnwcToolkit.ps1",
+                                           "sha256":  "832f3d826cf7e69fd0ae2beb104f742e62efbca077a6c2d2f119b2dd4ad552e8"
+                                       }
+                                   ]
+                     }
+                 ]
+}

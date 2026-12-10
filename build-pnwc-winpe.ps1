@@ -60,6 +60,13 @@
     Expected SHA-256 of the reviewed script.
 .PARAMETER ScratchMB
     WinPE scratch space in MB: 32, 64, 128, 256 or 512. Defaults to 512.
+.PARAMETER ToolkitLockPath
+    Reviewed candidate release lock with exact project commits and file hashes.
+.PARAMETER ToolkitSourceRoot
+    Locally staged bundle root, preserving project-relative helper/module paths.
+.PARAMETER InputManifestPath
+    Exact reviewed Source, ADK WinPE and Deployment Tools input inventory. Requires
+    SkipDownloads and SkipVentoyExtras; downloaded helper execution is disabled.
 
 .EXAMPLE
     .\Build-PNWC-PE.ps1 -BootEx                 # full build, uses cached tools where present
@@ -81,6 +88,9 @@ param(
     [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$SystemTesterRecoverySha256,
     [string]$FixDriveAccessPath,
     [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$FixDriveAccessSha256,
+    [string]$ToolkitLockPath,
+    [string]$ToolkitSourceRoot,
+    [string]$InputManifestPath,
     [string]$VhdPath,                 # e.g. 'E:\VHD\PNWC-PE.vhd' on the IODD (in HDD mode) - builds a bootable VHD too
     [ValidateRange(8, 2000)][int]$VhdSizeGB = 80,
     [ValidatePattern('^[a-zA-Z]{2,3}-[a-zA-Z]{2,4}$')][string]$Lang = 'en-us',
@@ -94,6 +104,7 @@ if ($env:OS -ne 'Windows_NT' -or $PSVersionTable.PSEdition -ne 'Desktop' -or
     throw 'Run this builder in elevated 64-bit Windows PowerShell 5.1 (powershell.exe), not PowerShell 7.'
 }
 Import-Module (Join-Path $PSScriptRoot 'src\BuildSafety.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'src\ToolkitRelease.psm1') -Force
 $Root = Assert-BuildRoot $Root
 Assert-OwnedBuildDirectory $Root
 if ($IsoName -notmatch '^[A-Za-z0-9][A-Za-z0-9._ -]*\.iso$' -or $IsoName.Contains('..')) {
@@ -113,6 +124,18 @@ $Media     = Join-Path $WorkDir 'media'
 $UA        = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PNWC-PE-Builder/2'
 
 foreach ($path in @($SourceDir, $ToolsSrc, $DlCache, $LogDir, $VentoyDir, $IsoPath)) { Assert-NoReparsePath $path }
+
+if ([bool]$ToolkitLockPath -ne [bool]$ToolkitSourceRoot) { throw 'Supply both ToolkitLockPath and ToolkitSourceRoot.' }
+if ($ToolkitLockPath) {
+    if ($SystemTesterRecoveryPath -or $FixDriveAccessPath) { throw 'Choose locked bundle staging or individual script inputs for a build.' }
+    $ToolkitLockPath = Get-SafeLocalPath $ToolkitLockPath
+    $ToolkitSourceRoot = Get-SafeLocalPath $ToolkitSourceRoot
+    if ((Test-PathWithin $ToolkitSourceRoot $WorkDir) -or (Test-PathWithin $ToolkitLockPath $WorkDir)) { throw 'Keep pinned inputs outside the disposable Build directory.' }
+    $lockedToolkit = Test-PnwcReleaseFiles -LockPath $ToolkitLockPath -SourceRoot $ToolkitSourceRoot
+}
+if ($InputManifestPath -and (-not $SkipDownloads -or -not $SkipVentoyExtras -or $AllowToolExecution)) {
+    throw 'Reviewed-input builds require SkipDownloads, SkipVentoyExtras and no AllowToolExecution.'
+}
 
 if ([bool]$SystemTesterRecoveryPath -ne [bool]$SystemTesterRecoverySha256) {
     throw 'Supply both -SystemTesterRecoveryPath and -SystemTesterRecoverySha256, or neither.'
@@ -577,6 +600,14 @@ if (-not $SkipDownloads) {
 #endregion
 
 #region ---------- Build WinPE ----------
+if ($InputManifestPath) {
+    $inputRoots = @{ Source = $SourceDir; WinPE = (Join-Path $Adk 'Windows Preinstallation Environment\amd64'); DeploymentTools = (Join-Path $Adk 'Deployment Tools\amd64') }
+    $reviewedInputs = Assert-PnwcBuildInputs -ManifestPath $InputManifestPath -Roots $inputRoots
+    $reviewedInputs | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $LogDir "reviewed-inputs-$Stamp.json") -Encoding UTF8
+}
+# Record the builder's exact source bytes as well; input pinning does not imply bit-identical ISO output.
+Get-FileHash -LiteralPath $PSCommandPath,(Join-Path $PSScriptRoot 'src\BuildSafety.psm1'),(Join-Path $PSScriptRoot 'src\ToolkitRelease.psm1') -Algorithm SHA256 |
+    Select-Object Path,Hash | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $LogDir "builder-source-$Stamp.json") -Encoding UTF8
 Write-Step "Cleaning previous build"
 Assert-OwnedBuildDirectory $Root
 $mountedHere = @(Get-WindowsImage -Mounted | Where-Object { $_.Path.TrimEnd('\') -eq $Mount.TrimEnd('\') })
@@ -632,6 +663,24 @@ try {
     }
 
     $utilityManifest = @()
+    if ($ToolkitLockPath) {
+        $embeddedLock = Copy-PnwcReleaseFiles -LockPath $ToolkitLockPath -SourceRoot $ToolkitSourceRoot -DestinationDirectory (Join-Path $Mount 'Windows\System32\PNWC')
+        foreach ($project in $embeddedLock.projects) {
+            foreach ($file in $project.files) {
+                $utilityManifest += [pscustomobject]@{ Name = ($project.name + '/' + $file.path); Commit = $project.commit; SHA256 = $file.sha256 }
+            }
+        }
+    }
+    $caseModuleTarget = Join-Path $Mount 'Windows\System32\PNWC\toolkit'
+    New-Item -ItemType Directory -Path $caseModuleTarget -Force | Out-Null
+    foreach ($name in @('PNWC.Toolkit.psm1','stage-result.schema.json')) {
+        $source = Join-Path (Join-Path $PSScriptRoot 'toolkit') $name
+        $target = Join-Path $caseModuleTarget $name
+        [IO.File]::Copy($source, $target, $false)
+        $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+        if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $hash) { throw 'Case module embedding hash mismatch.' }
+        $utilityManifest += [pscustomobject]@{ Name = ('toolkit/' + $name); SHA256 = $hash }
+    }
     if ($SystemTesterRecoveryPath) {
         $utilityManifest += [pscustomobject]@{ Name = 'SystemTester-Recovery.ps1'; SHA256 = $SystemTesterRecoverySha256 }
     }
@@ -663,6 +712,25 @@ start "PNWC-PE Launcher" powershell.exe -NoProfile -ExecutionPolicy Bypass -NoEx
 # PNWC-PE Launcher - runs inside WinPE
 $Host.UI.RawUI.WindowTitle = 'PNWC-PE Launcher'
 $ToolsRoot = $null; $Tools = @(); $LogRoot = 'X:\PNWC-Logs'
+$Case = $null
+Import-Module 'X:\Windows\System32\PNWC\toolkit\PNWC.Toolkit.psm1' -ErrorAction Stop
+
+function Get-PnwcUtilityPath([string]$Project, [string]$Name) {
+    $bundle = Join-Path (Join-Path 'X:\Windows\System32\PNWC' $Project) $Name
+    if (Test-Path -LiteralPath $bundle -PathType Leaf) { return $bundle }
+    return Join-Path 'X:\Windows\System32' $Name
+}
+function Get-CaseArguments([string]$ScriptPath) {
+    if (-not $Case) { return @() }
+    $tokens = $null; $errors = $null
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($ScriptPath, [ref]$tokens, [ref]$errors)
+    $names = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+    if ($errors.Count -or 'CaseRoot' -notin $names -or 'CaseId' -notin $names) { throw 'Selected utility predates case support; use a reviewed candidate bundle or clear the selected case.' }
+    return @('-CaseRoot', (Split-Path $Case.CaseDirectory -Parent), '-CaseId', $Case.CaseId)
+}
+function Get-ReportRoot {
+    if ($Case) { return $Case.ReportsDirectory }; return $LogRoot
+}
 
 function Find-Tools {
     $script:ToolsRoot = Get-PSDrive -PSProvider FileSystem |
@@ -696,7 +764,7 @@ function Start-Tool($t) {
 
 function Get-HwReport {
     $sn = ((Get-CimInstance Win32_BIOS).SerialNumber -replace '[^\w-]', '_').Trim('_'); if (-not $sn) { $sn = 'noserial' }
-    $f = Join-Path $LogRoot ("hw-{0}-{1:yyyyMMdd-HHmm}.txt" -f $sn, (Get-Date))
+    $f = Join-Path (Get-ReportRoot) ("hw-{0}-{1}.txt" -f $sn, [guid]::NewGuid().ToString('N'))
     & {
         '=== System ==='; Get-CimInstance Win32_ComputerSystem | Format-List Manufacturer, Model, TotalPhysicalMemory
         Get-CimInstance Win32_BIOS | Format-List SMBIOSBIOSVersion, SerialNumber, ReleaseDate
@@ -724,29 +792,32 @@ while ($true) {
     }
     Write-Host "`n  [Built-in]" -ForegroundColor Yellow
     Write-Host '     H) Hardware report -> log    N) Init network + ipconfig    C) Command prompt'
-    if (Test-Path -LiteralPath 'X:\Windows\System32\SystemTester-Recovery.ps1' -PathType Leaf) {
+    if (Test-Path -LiteralPath (Get-PnwcUtilityPath SystemTester 'SystemTester-Recovery.ps1') -PathType Leaf) {
         Write-Host '     I) SystemTester Recovery inventory -> JSON/CSV/HTML (v2)'
         Write-Host '     O) Selected offline Windows observations (v2 only)'
     }
-    if (Test-Path -LiteralPath 'X:\Windows\System32\Fix-DriveAccess.ps1' -PathType Leaf) {
+    if (Test-Path -LiteralPath (Get-PnwcUtilityPath Fix-DriveAccess 'Fix-DriveAccess.ps1') -PathType Leaf) {
         Write-Host '     A) Fix-DriveAccess: report only (experimental)'
     }
     Write-Host '     M) Embedded utility manifest    W) Recovery-to-deployment workflow'
+    Write-Host '     K) Select/clear shared case     U) Export unified case HTML/JSON/CSV'
+    if ($Case) { Write-Host ("     Case: {0} at {1}" -f $Case.CaseId, $Case.CaseDirectory) -ForegroundColor Cyan }
     Write-Host '     D) diskpart                  T) Re-scan for tools          R) Reboot    S) Shutdown'
     $sel = Read-Host "`n  Select"
     switch -Regex ($sel) {
         '^[Hh]$' { Get-HwReport }
         '^[Ii]$' {
-            $recovery = 'X:\Windows\System32\SystemTester-Recovery.ps1'
+            $recovery = Get-PnwcUtilityPath SystemTester 'SystemTester-Recovery.ps1'
             if (Test-Path -LiteralPath $recovery -PathType Leaf) {
-                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir $LogRoot
+                try { $caseArguments = @(Get-CaseArguments $recovery) } catch { Write-Warning $_; continue }
+                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir (Get-ReportRoot) @caseArguments
                 Write-Host "SystemTester Recovery exit: $LASTEXITCODE"
                 if ($LogRoot -like 'X:\*') { Write-Warning 'RAM reports are lost on reboot. Export needed reports to approved media.' }
                 Read-Host 'Enter to continue' | Out-Null
             } else { Write-Warning 'SystemTester Recovery Edition was not included in this image.' }
         }
         '^[Oo]$' {
-            $recovery = 'X:\Windows\System32\SystemTester-Recovery.ps1'
+            $recovery = Get-PnwcUtilityPath SystemTester 'SystemTester-Recovery.ps1'
             $drive = Read-Host 'Offline Windows drive letter (example D:; blank cancels)'
             if ($drive -match '^[A-Za-z]:$' -and $drive -ne 'X:' -and
                 (Test-Path -LiteralPath $recovery -PathType Leaf)) {
@@ -755,10 +826,11 @@ while ($true) {
                 $ast = [System.Management.Automation.Language.Parser]::ParseFile($recovery, [ref]$tokens, [ref]$errors)
                 $params = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
                 if ($errors.Count -eq 0 -and 'OfflineDrive' -in $params) {
-                    if (([IO.Path]::GetPathRoot($LogRoot)).TrimEnd('\') -eq $drive) {
+                    if (([IO.Path]::GetPathRoot((Get-ReportRoot))).TrimEnd('\') -eq $drive) {
                         Write-Warning 'Choose a separate report destination; selected drive matches the log drive.'
                     } else {
-                        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir $LogRoot -OfflineDrive $drive
+                        try { $caseArguments = @(Get-CaseArguments $recovery) } catch { Write-Warning $_; continue }
+                        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir (Get-ReportRoot) -OfflineDrive $drive @caseArguments
                         Write-Host "Offline inventory exit: $LASTEXITCODE"
                     }
                 } else { Write-Warning 'This image contains an older Recovery Edition without offline inventory.' }
@@ -766,24 +838,43 @@ while ($true) {
             Read-Host 'Enter to continue' | Out-Null
         }
         '^[Aa]$' {
-            $fix = 'X:\Windows\System32\Fix-DriveAccess.ps1'
+            $fix = Get-PnwcUtilityPath Fix-DriveAccess 'Fix-DriveAccess.ps1'
             $drive = Read-Host 'Authorized source drive letter (example D:; blank cancels)'
             if ($drive -match '^[A-Za-z]:$' -and $drive -ne 'X:' -and $drive -ne $env:SystemDrive -and
                 (Test-Path -LiteralPath $fix -PathType Leaf) -and
                 (Test-Path -LiteralPath ($drive + '\') -PathType Container) -and
-                (([IO.Path]::GetPathRoot($LogRoot)).TrimEnd('\') -ne $drive)) {
+                (([IO.Path]::GetPathRoot((Get-ReportRoot))).TrimEnd('\') -ne $drive)) {
                 Write-Warning 'Report mode only. Not a forensic write blocker. Stop on hardware failure.'
                 if ((Read-Host 'Type REPORT to run read-only assessment') -ceq 'REPORT') {
-                    $runDir = Join-Path $LogRoot ('FixDriveAccess-' + [guid]::NewGuid().ToString('N'))
+                    $runDir = Join-Path (Get-ReportRoot) ('FixDriveAccess-' + [guid]::NewGuid().ToString('N'))
                     # A trailing slash in a native quoted argument is ambiguous; use D:\. instead.
                     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $fix -Path ($drive + '\.') -Mode Report -BackupDir $runDir
                     Write-Host "Drive access report exit: $LASTEXITCODE"
+                    if ($Case) {
+                        $nativeCode = $LASTEXITCODE
+                        $status = if ($nativeCode -eq 0) { 'Succeeded' } else { 'Failed' }
+                        try { Write-PnwcStageResult -CaseDirectory $Case.CaseDirectory -Tool Fix-DriveAccess -ToolVersion ('sha256:' + (Get-FileHash -LiteralPath $fix -Algorithm SHA256).Hash) -Status $status -NativeExitCode $nativeCode -Summary 'Launcher Report-mode process outcome only; not a health verdict.' -Details @{ reportDirectory = $runDir } | Out-Null } catch { Write-Warning "Case recording failed: $_" }
+                    }
                 }
             } else { Write-Warning 'Invalid or overlapping source, or utility unavailable.' }
             Read-Host 'Enter to continue' | Out-Null
         }
         '^[Mm]$' {
             Get-Content -LiteralPath 'X:\Windows\System32\PNWC-UtilityManifest.json' | Out-Host
+            Read-Host 'Enter to continue' | Out-Null
+        }
+        '^[Kk]$' {
+            $caseRoot = Read-Host 'Dedicated case parent directory on approved writable media (blank clears case)'
+            if (-not $caseRoot) { $Case = $null } else {
+                $caseId = Read-Host 'Case ID (letters, digits, hyphen or underscore)'
+                try { $Case = Initialize-PnwcCase -CaseRoot $caseRoot -CaseId $caseId } catch { Write-Warning "Case selection failed: $_" }
+            }
+            Read-Host 'Enter to continue' | Out-Null
+        }
+        '^[Uu]$' {
+            if ($Case) {
+                try { Export-PnwcCaseReport -CaseDirectory $Case.CaseDirectory | Format-List | Out-Host } catch { Write-Warning "Case export failed: $_" }
+            } else { Write-Warning 'Select a case with K first.' }
             Read-Host 'Enter to continue' | Out-Null
         }
         '^[Ww]$' {

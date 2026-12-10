@@ -290,3 +290,8 @@ CI runs these checks on Windows PowerShell and PowerShell 7 without downloading 
 <p align="center"><strong>🛠️ Build Locally · Review Your Inputs · Validate Before Field Use</strong></p>
 
 [⬅️ Ultimate Cybersecurity Master Guide](https://github.com/Pnwcomputers/ULTIMATE-CYBERSECURITY-MASTER-GUIDE) | [Recovery & Incident-Response Integration](./docs/CYBERSECURITY-INTEGRATION.md) | [Third-Party Notices](./THIRD_PARTY_NOTICES.md)
+
+## Coordinated candidate workflow
+
+See the [central technician operations manual](docs/OPERATIONS.md) for shared case IDs, consolidated reports, pinned candidate bundles, exact build-input verification, regression commands and release limits.
+
