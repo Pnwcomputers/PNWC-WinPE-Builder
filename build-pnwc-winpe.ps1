@@ -53,6 +53,11 @@
 .PARAMETER SystemTesterRecoverySha256
     Required expected SHA-256 when including the recovery script. Obtain it from
     the exact reviewed file or independently trusted release manifest.
+.PARAMETER FixDriveAccessPath
+    Optional reviewed Fix-DriveAccess.ps1 for the Report-mode recovery menu.
+    Requires the expected SHA-256 and disposable WinPE validation before field use.
+.PARAMETER FixDriveAccessSha256
+    Expected SHA-256 of the reviewed script.
 .PARAMETER ScratchMB
     WinPE scratch space in MB: 32, 64, 128, 256 or 512. Defaults to 512.
 
@@ -74,6 +79,8 @@ param(
     [switch]$SkipVentoyExtras,
     [string]$SystemTesterRecoveryPath,
     [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$SystemTesterRecoverySha256,
+    [string]$FixDriveAccessPath,
+    [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$FixDriveAccessSha256,
     [string]$VhdPath,                 # e.g. 'E:\VHD\PNWC-PE.vhd' on the IODD (in HDD mode) - builds a bootable VHD too
     [ValidateRange(8, 2000)][int]$VhdSizeGB = 80,
     [ValidatePattern('^[a-zA-Z]{2,3}-[a-zA-Z]{2,4}$')][string]$Lang = 'en-us',
@@ -122,6 +129,24 @@ if ($SystemTesterRecoveryPath) {
     }
     if (Test-PathWithin $SystemTesterRecoveryPath $WorkDir) {
         throw 'Keep the reviewed recovery source outside the disposable Build directory.'
+    }
+}
+
+if ([bool]$FixDriveAccessPath -ne [bool]$FixDriveAccessSha256) {
+    throw 'Supply both -FixDriveAccessPath and -FixDriveAccessSha256, or neither.'
+}
+if ($FixDriveAccessPath) {
+    $FixDriveAccessPath = Get-SafeLocalPath $FixDriveAccessPath
+    Assert-NoReparsePath $FixDriveAccessPath
+    if (-not (Test-Path -LiteralPath $FixDriveAccessPath -PathType Leaf) -or
+        [IO.Path]::GetFileName($FixDriveAccessPath) -ne 'Fix-DriveAccess.ps1') {
+        throw 'Select the reviewed Fix-DriveAccess.ps1 file.'
+    }
+    if ((Get-FileHash -LiteralPath $FixDriveAccessPath -Algorithm SHA256).Hash -ne $FixDriveAccessSha256) {
+        throw 'Fix-DriveAccess SHA-256 mismatch.'
+    }
+    if (Test-PathWithin $FixDriveAccessPath $WorkDir) {
+        throw 'Keep the reviewed drive-access source outside the disposable Build directory.'
     }
 }
 
@@ -606,6 +631,24 @@ try {
         Write-Host "   SystemTester Recovery SHA-256: $SystemTesterRecoverySha256"
     }
 
+    $utilityManifest = @()
+    if ($SystemTesterRecoveryPath) {
+        $utilityManifest += [pscustomobject]@{ Name = 'SystemTester-Recovery.ps1'; SHA256 = $SystemTesterRecoverySha256 }
+    }
+    if ($FixDriveAccessPath) {
+        Write-Step 'Embedding reviewed Fix-DriveAccess for Report mode'
+        Assert-NoReparsePath $FixDriveAccessPath
+        $fixTarget = Join-Path $Mount 'Windows\System32\Fix-DriveAccess.ps1'
+        Copy-Item -LiteralPath $FixDriveAccessPath -Destination $fixTarget -ErrorAction Stop
+        if ((Get-FileHash -LiteralPath $fixTarget -Algorithm SHA256).Hash -ne $FixDriveAccessSha256) {
+            throw 'Embedded Fix-DriveAccess SHA-256 mismatch.'
+        }
+        $utilityManifest += [pscustomobject]@{ Name = 'Fix-DriveAccess.ps1'; SHA256 = $FixDriveAccessSha256 }
+    }
+    $manifestJson = ConvertTo-Json -InputObject ([pscustomobject]@{ SchemaVersion = 1; Utilities = @($utilityManifest) }) -Depth 4
+    Set-Content -LiteralPath (Join-Path $Mount 'Windows\System32\PNWC-UtilityManifest.json') -Value $manifestJson -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $LogDir "pnwc-utilities-$Stamp.json") -Value $manifestJson -Encoding UTF8
+
     Write-Step "Writing startnet.cmd + Launcher.ps1"
     $startnet = @'
 @echo off
@@ -682,8 +725,13 @@ while ($true) {
     Write-Host "`n  [Built-in]" -ForegroundColor Yellow
     Write-Host '     H) Hardware report -> log    N) Init network + ipconfig    C) Command prompt'
     if (Test-Path -LiteralPath 'X:\Windows\System32\SystemTester-Recovery.ps1' -PathType Leaf) {
-        Write-Host '     I) SystemTester Recovery inventory -> JSON report'
+        Write-Host '     I) SystemTester Recovery inventory -> JSON/CSV/HTML (v2)'
+        Write-Host '     O) Selected offline Windows observations (v2 only)'
     }
+    if (Test-Path -LiteralPath 'X:\Windows\System32\Fix-DriveAccess.ps1' -PathType Leaf) {
+        Write-Host '     A) Fix-DriveAccess: report only (experimental)'
+    }
+    Write-Host '     M) Embedded utility manifest    W) Recovery-to-deployment workflow'
     Write-Host '     D) diskpart                  T) Re-scan for tools          R) Reboot    S) Shutdown'
     $sel = Read-Host "`n  Select"
     switch -Regex ($sel) {
@@ -696,6 +744,58 @@ while ($true) {
                 if ($LogRoot -like 'X:\*') { Write-Warning 'RAM reports are lost on reboot. Export needed reports to approved media.' }
                 Read-Host 'Enter to continue' | Out-Null
             } else { Write-Warning 'SystemTester Recovery Edition was not included in this image.' }
+        }
+        '^[Oo]$' {
+            $recovery = 'X:\Windows\System32\SystemTester-Recovery.ps1'
+            $drive = Read-Host 'Offline Windows drive letter (example D:; blank cancels)'
+            if ($drive -match '^[A-Za-z]:$' -and $drive -ne 'X:' -and
+                (Test-Path -LiteralPath $recovery -PathType Leaf)) {
+                # Only the newer Recovery Edition supports OfflineDrive.
+                $tokens = $null; $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($recovery, [ref]$tokens, [ref]$errors)
+                $params = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+                if ($errors.Count -eq 0 -and 'OfflineDrive' -in $params) {
+                    if (([IO.Path]::GetPathRoot($LogRoot)).TrimEnd('\') -eq $drive) {
+                        Write-Warning 'Choose a separate report destination; selected drive matches the log drive.'
+                    } else {
+                        & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir $LogRoot -OfflineDrive $drive
+                        Write-Host "Offline inventory exit: $LASTEXITCODE"
+                    }
+                } else { Write-Warning 'This image contains an older Recovery Edition without offline inventory.' }
+            } else { Write-Warning 'No valid offline drive or utility selected.' }
+            Read-Host 'Enter to continue' | Out-Null
+        }
+        '^[Aa]$' {
+            $fix = 'X:\Windows\System32\Fix-DriveAccess.ps1'
+            $drive = Read-Host 'Authorized source drive letter (example D:; blank cancels)'
+            if ($drive -match '^[A-Za-z]:$' -and $drive -ne 'X:' -and $drive -ne $env:SystemDrive -and
+                (Test-Path -LiteralPath $fix -PathType Leaf) -and
+                (Test-Path -LiteralPath ($drive + '\') -PathType Container) -and
+                (([IO.Path]::GetPathRoot($LogRoot)).TrimEnd('\') -ne $drive)) {
+                Write-Warning 'Report mode only. Not a forensic write blocker. Stop on hardware failure.'
+                if ((Read-Host 'Type REPORT to run read-only assessment') -ceq 'REPORT') {
+                    $runDir = Join-Path $LogRoot ('FixDriveAccess-' + [guid]::NewGuid().ToString('N'))
+                    # A trailing slash in a native quoted argument is ambiguous; use D:\. instead.
+                    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $fix -Path ($drive + '\.') -Mode Report -BackupDir $runDir
+                    Write-Host "Drive access report exit: $LASTEXITCODE"
+                }
+            } else { Write-Warning 'Invalid or overlapping source, or utility unavailable.' }
+            Read-Host 'Enter to continue' | Out-Null
+        }
+        '^[Mm]$' {
+            Get-Content -LiteralPath 'X:\Windows\System32\PNWC-UtilityManifest.json' | Out-Host
+            Read-Host 'Enter to continue' | Out-Null
+        }
+        '^[Ww]$' {
+            Write-Host 'PNWC recovery-to-deployment workflow'
+            Write-Host '1. Confirm authorization, identify disks, protect evidence and back up data.'
+            Write-Host '2. I: recovery inventory; O: selected offline Windows observations.'
+            Write-Host '3. A: access assessment only; recover to separate media using validated tools.'
+            Write-Host '4. Verify recovery and preserve reports before rebooting.'
+            Write-Host '5. Install/repair Windows only after approval; boot the installed OS.'
+            Write-Host '6. Run reviewed DeployWorkstation on full Windows, then SystemTester.'
+            Write-Host 'https://github.com/Pnwcomputers/DeployWorkstation'
+            Read-Host 'Enter to continue' | Out-Null
         }
         '^[Tt]$' { Find-Tools }
         '^[Nn]$' { wpeutil InitializeNetwork; ipconfig /all | Out-Host -Paging; Read-Host 'Enter to continue' | Out-Null }
