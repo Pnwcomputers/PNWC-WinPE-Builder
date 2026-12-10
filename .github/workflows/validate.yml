@@ -28,6 +28,8 @@ jobs:
         run: ./tests/Invoke-RepositoryChecks.ps1
       - name: Test safety helpers
         run: ./tests/Invoke-SafetyTests.ps1
+      - name: Test VM bench prep and fixtures
+        run: ./tests/BenchPrep.Tests.ps1
   powershell-core:
     name: Validate (pwsh)
     runs-on: windows-latest
@@ -43,3 +45,5 @@ jobs:
         run: ./tests/Invoke-RepositoryChecks.ps1
       - name: Test safety helpers
         run: ./tests/Invoke-SafetyTests.ps1
+      - name: Test VM bench prep and fixtures
+        run: ./tests/BenchPrep.Tests.ps1

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Add `Initialize-PnwcVmBench.ps1`: one-command VM bench host preparation (stage
+  and re-verify the pinned bundle, create Source folders, capture the input
+  manifest, run readiness, write a `.prep.json` record, print the exact
+  `Build-PnwcVmIso.ps1` command). Never builds, mounts or replaces a reviewed
+  manifest; exits 1 when readiness fails.
+- Add `New-PnwcBenchFixture.ps1`: synthetic Default/RecordMode recovery source
+  trees (nested, empty, large random file; junction and tilde-digit name for
+  `-RecordUnsupported`) plus an independent SHA-256 list. Writes only to a new
+  directory and refuses X:.
+- `tests/BenchPrep.Tests.ps1` (Repository checks workflow): fixture contents and
+  refusals, and prep step order, record contents, readiness failure, manifest
+  and staging reuse refusals, tampered staging, staging inside the build root,
+  all against stub steps. No download, ADK, build or VM.
+- VMware handoff: one-command prep, merged pins, Recovery 1.2.0 checklist rows,
+  record-mode and locked-file recovery tests, exits 0/10/20/40.
+
 - Verify pinned candidates end to end. `Test-PnwcPinnedCheckouts` proves that each
   sibling checkout's `HEAD` is the commit in `data/pnwc-release-lock.json`, and
   that every locked SHA-256 matches the committed blob (`git cat-file`, raw bytes).
