@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Verify pinned candidates end to end. `Test-PnwcPinnedCheckouts` proves that each
+  sibling checkout's `HEAD` is the commit in `data/pnwc-release-lock.json`, and
+  that every locked SHA-256 matches the committed blob (`git cat-file`, raw bytes).
+  The ecosystem suite now runs it first, so drift between workflow refs and the
+  lock fails CI. Disposable local-git fixtures cover match, wrong hash, wrong
+  commit, missing checkout and uncommitted edits.
+- Re-pin candidates to SystemTester `2f6de1f` (Recovery 1.2.0 crash/boot evidence)
+  and Fix-DriveAccess `b497412` (verified recovery 1.1.0 `-RecordUnsupported`).
+  These are unmerged pull-request heads and must be re-pinned after merge.
+- Operations manual: new offline evidence, record-mode recovery exits 0/10/20/40,
+  pin verification and the local `-AllowUnpinnedCheckouts` switch.
+- No ADK build, VM or physical WinPE boot, or physical recovery was performed.
+
 ## 0.1.0-alpha.1 - 2026-11-23
 
 - Initial public source release derived from the supplied PNWC WinPE build script.

@@ -222,6 +222,41 @@ try {
         $junctions.Add($nestedLink)
         Refuses-Release { Get-PnwcBuildInputs -Roots $roots } 'Nested linked build input was followed.'
     }
+    # Pinned checkout coherence against a disposable local git repository.
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if ($git) {
+        $pinRoot = Join-Path $fixture 'pins'
+        $pinRepo = Join-Path $pinRoot 'SystemTester'
+        [void][IO.Directory]::CreateDirectory($pinRepo)
+        $pinBytes = (New-Object Text.UTF8Encoding($false)).GetBytes("Write-Output 'pinned fixture'`n")
+        [IO.File]::WriteAllBytes((Join-Path $pinRepo 'tool.ps1'), $pinBytes)
+        $prior = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            & git -C $pinRepo -c init.defaultBranch=main init -q 2>&1 | Out-Null
+            & git -C $pinRepo add tool.ps1 2>&1 | Out-Null
+            & git -C $pinRepo -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -q -m fixture 2>&1 | Out-Null
+            $pinCommit = (& git -C $pinRepo rev-parse HEAD).Trim()
+        } finally { $ErrorActionPreference = $prior }
+        $pinSha = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($pinBytes)).Replace('-', '').ToLowerInvariant()
+        $pinLock = [pscustomobject]@{ schemaVersion = 1; channel = 'candidate'; projects = @([pscustomobject]@{ name = 'SystemTester'; repository = 'Pnwcomputers/SystemTester'; commit = $pinCommit; files = @([pscustomobject]@{ path = 'tool.ps1'; sha256 = $pinSha }) }) }
+        $pinLockPath = Join-Path $fixture 'pin-lock.json'
+        Write-FixtureLock $pinLock $pinLockPath
+        $pinned = @(Test-PnwcPinnedCheckouts -LockPath $pinLockPath -CheckoutRoot $pinRoot)
+        Check-Release ($pinned.Count -eq 1 -and $pinned[0].Commit -eq $pinCommit -and $pinned[0].Files -eq 1) 'Matching pinned checkout was not accepted.'
+        $wrongHash = Copy-FixtureObject $pinLock; $wrongHash.projects[0].files[0].sha256 = ('0' * 64)
+        Write-FixtureLock $wrongHash $pinLockPath
+        Refuses-Release { Test-PnwcPinnedCheckouts -LockPath $pinLockPath -CheckoutRoot $pinRoot } 'Locked hash differing from the committed blob was accepted.'
+        $wrongCommit = Copy-FixtureObject $pinLock; $wrongCommit.projects[0].commit = ('c' * 40)
+        Write-FixtureLock $wrongCommit $pinLockPath
+        Refuses-Release { Test-PnwcPinnedCheckouts -LockPath $pinLockPath -CheckoutRoot $pinRoot } 'Checkout at a different commit than the lock was accepted.'
+        $missingRepo = Copy-FixtureObject $pinLock; $missingRepo.projects[0].name = 'DeployWorkstation'; $missingRepo.projects[0].repository = 'Pnwcomputers/DeployWorkstation'
+        Write-FixtureLock $missingRepo $pinLockPath
+        Refuses-Release { Test-PnwcPinnedCheckouts -LockPath $pinLockPath -CheckoutRoot $pinRoot } 'Missing pinned checkout was accepted.'
+        # Uncommitted working-tree edits do not satisfy or break the committed pin.
+        [IO.File]::WriteAllText((Join-Path $pinRepo 'tool.ps1'), 'edited after commit')
+        Write-FixtureLock $pinLock $pinLockPath
+        Check-Release (@(Test-PnwcPinnedCheckouts -LockPath $pinLockPath -CheckoutRoot $pinRoot).Count -eq 1) 'Pin verification read working files instead of committed blobs.'
+    } else { Write-Output 'SKIP: git unavailable; pinned checkout fixture not run.' }
     Write-Output ("PASS: {0} release/input fixture checks; no network or physical build." -f $script:ReleaseChecks)
 } finally {
     # Delete links themselves first, then only the verified generated fixture.
