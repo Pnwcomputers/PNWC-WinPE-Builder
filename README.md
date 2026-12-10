@@ -144,6 +144,33 @@ Commercial entitlements and redistribution rights remain your responsibility.
 
 <a id="usb-and-vhd-output"></a>
 
+## Optional: SystemTester Recovery Edition
+
+Include the deployment/recovery companion from [SystemTester](https://github.com/Pnwcomputers/SystemTester)
+in the boot image. Use a reviewed version of `SystemTester-Recovery.ps1` (initial
+implementation: [SystemTester PR #34](https://github.com/Pnwcomputers/SystemTester/pull/34)).
+After reviewing that exact file, calculate its SHA-256 and provide both inputs:
+
+```powershell
+$recovery = 'C:\Projects\SystemTester\SystemTester-Recovery.ps1'
+$sha = (Get-FileHash -LiteralPath $recovery -Algorithm SHA256).Hash
+.\build-pnwc-winpe.ps1 -Root C:\PNWC-PE -SkipDownloads -SystemTesterRecoveryPath $recovery -SystemTesterRecoverySha256 $sha
+```
+
+A hash pins bytes, not authenticity; review provenance independently. The
+builder verifies the source and embedded copy, logs the hash, and does not
+execute the script on the build host. Builds without both inputs remain
+unchanged. After boot, select **I — SystemTester Recovery inventory**. It
+collects recovery-related inventory, not stress tests or hardware validation.
+The JSON report goes to the launcher's log directory (PNWC media when writable,
+otherwise volatile X:). Review unavailable providers and export RAM reports
+before rebooting. No automatic upload is performed.
+
+Before field use, complete an ADK build and boot-test both ISO and writable
+media. Confirm option I appears only when included; verify report generation,
+provider failures, distinct reports across repeated invocations, and rejection
+of a wrong SHA-256. No WinPE runtime verification is claimed yet.
+
 ## 💾 USB & VHD Output
 
 Start with an ISO and test it in a VM. USB and VHD boot paths require the manual checks in [validation](./docs/VALIDATION.md).
