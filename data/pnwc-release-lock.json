@@ -5,7 +5,7 @@
                      {
                          "name":  "SystemTester",
                          "repository":  "Pnwcomputers/SystemTester",
-                         "commit":  "2f6de1f1e1892ce03f4c96fa5df523cdf5813d12",
+                         "commit":  "c68406eeb3d9b611ec9b511fb50064f39abd09f6",
                          "files":  [
                                        {
                                            "path":  "SystemTester-Recovery.ps1",
@@ -36,7 +36,7 @@
                      {
                          "name":  "Fix-DriveAccess",
                          "repository":  "Pnwcomputers/Fix-DriveAccess",
-                         "commit":  "b497412ea1316f4162c5684e634e06c2843b34ba",
+                         "commit":  "edc0ddb25dd9e2cea5bc42b3477b65294cd19393",
                          "files":  [
                                        {
                                            "path":  "Fix-DriveAccess.ps1",
