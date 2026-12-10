@@ -47,6 +47,12 @@
 .PARAMETER Lang
     WinPE language identifier, such as en-us. Matching optional-component language
     CABs are included when present in the installed WinPE add-on.
+.PARAMETER SystemTesterRecoveryPath
+    Optional local, reviewed SystemTester-Recovery.ps1 from the SystemTester project.
+    Embedded in boot.wim; not executed on the build host.
+.PARAMETER SystemTesterRecoverySha256
+    Required expected SHA-256 when including the recovery script. Obtain it from
+    the exact reviewed file or independently trusted release manifest.
 .PARAMETER ScratchMB
     WinPE scratch space in MB: 32, 64, 128, 256 or 512. Defaults to 512.
 
@@ -66,6 +72,8 @@ param(
     [switch]$RefreshTools,
     [switch]$SkipDownloads,
     [switch]$SkipVentoyExtras,
+    [string]$SystemTesterRecoveryPath,
+    [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$SystemTesterRecoverySha256,
     [string]$VhdPath,                 # e.g. 'E:\VHD\PNWC-PE.vhd' on the IODD (in HDD mode) - builds a bootable VHD too
     [ValidateRange(8, 2000)][int]$VhdSizeGB = 80,
     [ValidatePattern('^[a-zA-Z]{2,3}-[a-zA-Z]{2,4}$')][string]$Lang = 'en-us',
@@ -98,6 +106,24 @@ $Media     = Join-Path $WorkDir 'media'
 $UA        = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PNWC-PE-Builder/2'
 
 foreach ($path in @($SourceDir, $ToolsSrc, $DlCache, $LogDir, $VentoyDir, $IsoPath)) { Assert-NoReparsePath $path }
+
+if ([bool]$SystemTesterRecoveryPath -ne [bool]$SystemTesterRecoverySha256) {
+    throw 'Supply both -SystemTesterRecoveryPath and -SystemTesterRecoverySha256, or neither.'
+}
+if ($SystemTesterRecoveryPath) {
+    $SystemTesterRecoveryPath = Get-SafeLocalPath $SystemTesterRecoveryPath
+    Assert-NoReparsePath $SystemTesterRecoveryPath
+    if (-not (Test-Path -LiteralPath $SystemTesterRecoveryPath -PathType Leaf) -or
+        [IO.Path]::GetFileName($SystemTesterRecoveryPath) -ne 'SystemTester-Recovery.ps1') {
+        throw 'Select the reviewed SystemTester-Recovery.ps1 file.'
+    }
+    if ((Get-FileHash -LiteralPath $SystemTesterRecoveryPath -Algorithm SHA256).Hash -ne $SystemTesterRecoverySha256) {
+        throw 'SystemTester Recovery SHA-256 mismatch.'
+    }
+    if (Test-PathWithin $SystemTesterRecoveryPath $WorkDir) {
+        throw 'Keep the reviewed recovery source outside the disposable Build directory.'
+    }
+}
 
 if ($UsbDrive) {
     if (-not $AllowUsbFormat) { throw '-UsbDrive reformats a removable USB volume. Supply -AllowUsbFormat to explicitly authorize it.' }
@@ -569,6 +595,17 @@ try {
     }
     Invoke-Adk "dism /Image:`"$Mount`" /Set-ScratchSpace:$ScratchMB"
 
+    if ($SystemTesterRecoveryPath) {
+        Write-Step 'Embedding reviewed SystemTester Recovery Edition'
+        Assert-NoReparsePath $SystemTesterRecoveryPath
+        $recoveryTarget = Join-Path $Mount 'Windows\System32\SystemTester-Recovery.ps1'
+        Copy-Item -LiteralPath $SystemTesterRecoveryPath -Destination $recoveryTarget -ErrorAction Stop
+        if ((Get-FileHash -LiteralPath $recoveryTarget -Algorithm SHA256).Hash -ne $SystemTesterRecoverySha256) {
+            throw 'Embedded SystemTester Recovery SHA-256 mismatch.'
+        }
+        Write-Host "   SystemTester Recovery SHA-256: $SystemTesterRecoverySha256"
+    }
+
     Write-Step "Writing startnet.cmd + Launcher.ps1"
     $startnet = @'
 @echo off
@@ -644,10 +681,22 @@ while ($true) {
     }
     Write-Host "`n  [Built-in]" -ForegroundColor Yellow
     Write-Host '     H) Hardware report -> log    N) Init network + ipconfig    C) Command prompt'
+    if (Test-Path -LiteralPath 'X:\Windows\System32\SystemTester-Recovery.ps1' -PathType Leaf) {
+        Write-Host '     I) SystemTester Recovery inventory -> JSON report'
+    }
     Write-Host '     D) diskpart                  T) Re-scan for tools          R) Reboot    S) Shutdown'
     $sel = Read-Host "`n  Select"
     switch -Regex ($sel) {
         '^[Hh]$' { Get-HwReport }
+        '^[Ii]$' {
+            $recovery = 'X:\Windows\System32\SystemTester-Recovery.ps1'
+            if (Test-Path -LiteralPath $recovery -PathType Leaf) {
+                & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $recovery -ReportDir $LogRoot
+                Write-Host "SystemTester Recovery exit: $LASTEXITCODE"
+                if ($LogRoot -like 'X:\*') { Write-Warning 'RAM reports are lost on reboot. Export needed reports to approved media.' }
+                Read-Host 'Enter to continue' | Out-Null
+            } else { Write-Warning 'SystemTester Recovery Edition was not included in this image.' }
+        }
         '^[Tt]$' { Find-Tools }
         '^[Nn]$' { wpeutil InitializeNetwork; ipconfig /all | Out-Host -Paging; Read-Host 'Enter to continue' | Out-Null }
         '^[Cc]$' { Start-Process cmd.exe -ArgumentList '/k cd /d X:\' }
