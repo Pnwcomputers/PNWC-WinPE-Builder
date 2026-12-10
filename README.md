@@ -294,4 +294,3 @@ CI runs these checks on Windows PowerShell and PowerShell 7 without downloading 
 ## Coordinated candidate workflow
 
 See the [central technician operations manual](docs/OPERATIONS.md) for shared case IDs, consolidated reports, pinned candidate bundles, exact build-input verification, regression commands and release limits.
-
