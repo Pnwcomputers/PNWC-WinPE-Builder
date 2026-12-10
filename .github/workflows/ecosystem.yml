@@ -16,13 +16,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Pnwcomputers/SystemTester
-          ref: 1d45f3f5707d42935c4ad86159f4b80afcc115cd
+          ref: 2f6de1f1e1892ce03f4c96fa5df523cdf5813d12
           path: SystemTester
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Pnwcomputers/Fix-DriveAccess
-          ref: 819308dabc2babede3e27c9a43b8257b3bb3d684
+          ref: b497412ea1316f4162c5684e634e06c2843b34ba
           path: Fix-DriveAccess
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

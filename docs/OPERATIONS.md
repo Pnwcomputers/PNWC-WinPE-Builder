@@ -54,10 +54,21 @@ These output selectors are mutually exclusive. Without case mode, use
 `-ReportDir F:\Reports` with an existing directory.
 The selected source must differ from the report drive. This records a Windows
 installation candidate, BitLocker provider status, EFS attribute sample,
-OEM INF metadata, event records and crash-file metadata. Providers may be absent
-in PE. `Partial`, `Unavailable`, sampling limits and errors must be reviewed.
-No hive is loaded, drive unlocked, key queried, driver loaded, permission changed,
-dump parsed or file decrypted. An empty EFS sample does not establish absence.
+OEM INF metadata, event records and crash-file metadata. Recovery Edition 1.2.0
+adds four observations:
+
+- the bug check code and four parameters from the first 96 bytes of
+  `MEMORY.DMP` and capped minidumps (kernel `PAGEDU64`/`PAGEDUMP` headers only)
+- a fixed System-log selection of unexpected-shutdown, bug check and disk/NTFS
+  error events
+- the bounded tail of `SrtTrail.txt`
+- the visibility of `pending.xml`, `reboot.xml` and `CBS.log`
+
+Providers may be absent in PE. `Partial`, `Unavailable`, sampling limits and
+errors must be reviewed. No hive is loaded, drive unlocked, key queried, driver
+loaded, permission changed or file decrypted. Dumps are not parsed beyond that
+header: a bug check code is a lead, not a root cause. An empty EFS sample, no
+visible dump or no matching event does not establish absence.
 Traversal counts are bounded; provider calls and storage reads do not have a
 whole-run wall-clock deadline. See SystemTester's offline evidence documentation.
 
@@ -92,7 +103,14 @@ failed destination and begin a new recovery when the source changed.
 
 Only readable ordinary files' unnamed data streams are supported. No ACL bypass,
 EFS decryption, alternate-stream preservation, metadata fidelity or block-level
-recovery is claimed. Links and EFS items are refused. Cooperating sessions are
+recovery is claimed. By default links, EFS items and unreadable files stop the
+run. Whole user profiles contain legacy junctions, so Fix-DriveAccess 1.1.0 adds
+opt-in `-RecordUnsupported`. Those items inside the source are then recorded
+in the pinned manifest instead and are never followed, decrypted or copied.
+Everything else is recovered with the same verification. Any exclusion makes
+the result `Partial` with CLI and contract exit **10**. Review the manifest's
+`Inventory.Excluded` list with the customer before closing the case. Resume
+must repeat the same switch. Recovery CLI exits are 0, 10, 20 and 40 (declined). Cooperating sessions are
 locked; a live changing filesystem is not a transactional snapshot. Hashing
 reads the source repeatedly and is unsuitable for failing media. See
 [verified recovery limits](https://github.com/Pnwcomputers/Fix-DriveAccess/blob/main/docs/VERIFIED-RECOVERY.md).
@@ -149,7 +167,13 @@ No protection against malicious concurrent path replacement is claimed.
 ## Pinned candidates and reproducible inputs
 
 `data/pnwc-release-lock.json` pins reviewed source candidates by full Git commit,
-repository path and SHA-256, including helper modules. The channel is
+repository path and SHA-256, including helper modules. The ecosystem workflow
+also names each commit as a checkout ref. `Test-PnwcPinnedCheckouts` (run by
+`tests/Invoke-EcosystemTests.ps1`) fails unless every sibling checkout's `HEAD`
+equals its locked commit and every locked SHA-256 equals that commit's blob.
+Blob bytes are read with `git cat-file`, so line-ending conversion in the working
+tree cannot mask a mismatch. A candidate pinned from an unmerged pull request
+must be re-pinned to the merged commit: a squash or merge commit has a new SHA. The channel is
 `candidate`; inclusion does not confer release approval or authenticity. Review
 the changes and provenance before downloading or building. `Get-PnwcRelease.ps1`
 downloads only; it refuses existing output and never executes downloaded code.
@@ -195,7 +219,8 @@ Run `tests/Invoke-RepositoryChecks.ps1`, `tests/Invoke-SafetyTests.ps1`,
 `tests/ToolkitRelease.Tests.ps1`, and `toolkit/Test-PnwcToolkit.ps1` independently.
 With the four candidate checkouts as siblings, run
 `tests/Invoke-EcosystemTests.ps1` under **both** Windows PowerShell 5.1 and
-PowerShell 7. CI checks out the exact candidate SHAs and runs that same suite.
+PowerShell 7. Locally, `-AllowUnpinnedCheckouts` skips only the pin check (with
+a warning) while you develop a new candidate; CI never uses it. CI checks out the exact candidate SHAs and runs that same suite.
 Fixtures mock providers and deployment actions, use ordinary disposable files,
 and do not mount WIMs, change ACLs, provision Windows or write disk media.
 

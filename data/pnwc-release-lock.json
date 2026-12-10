@@ -5,15 +5,15 @@
                      {
                          "name":  "SystemTester",
                          "repository":  "Pnwcomputers/SystemTester",
-                         "commit":  "1d45f3f5707d42935c4ad86159f4b80afcc115cd",
+                         "commit":  "2f6de1f1e1892ce03f4c96fa5df523cdf5813d12",
                          "files":  [
                                        {
                                            "path":  "SystemTester-Recovery.ps1",
-                                           "sha256":  "9a783745907bec3cec6b165f65ac9550e399bbadee8727364983adc3ce16298d"
+                                           "sha256":  "9696b73f67f2224ccbdaa6f5a5f111747ac9a25b48005f23d44f5fdd8f88ebe2"
                                        },
                                        {
                                            "path":  "SystemTester-Offline.psm1",
-                                           "sha256":  "d5abe45900ca7d00dfe98ac03edace38586f61b6dbde0bc50215b49622d647bf"
+                                           "sha256":  "704968c74bf4204fa16b82d0ac5cc110fa8a6c915f0eb4c5bf0de0be86465af4"
                                        },
                                        {
                                            "path":  "SystemTester.ps1",
@@ -36,7 +36,7 @@
                      {
                          "name":  "Fix-DriveAccess",
                          "repository":  "Pnwcomputers/Fix-DriveAccess",
-                         "commit":  "819308dabc2babede3e27c9a43b8257b3bb3d684",
+                         "commit":  "b497412ea1316f4162c5684e634e06c2843b34ba",
                          "files":  [
                                        {
                                            "path":  "Fix-DriveAccess.ps1",
@@ -44,11 +44,11 @@
                                        },
                                        {
                                            "path":  "Invoke-VerifiedRecovery.ps1",
-                                           "sha256":  "89a08b1b2b43f1341d8ca74547027b8a3420d2fecd385075632787cce1e0628f"
+                                           "sha256":  "fd69c3fbb6d332e52df459c664cac42718a3b95137b5cd21b0d9479f0697de1b"
                                        },
                                        {
                                            "path":  "recovery/PNWC.VerifiedRecovery.psm1",
-                                           "sha256":  "329ab9234912859e21e41c00547189f914e0435a0ce86a43cce7d409661ff5e3"
+                                           "sha256":  "1b9a292f432a2d6598fb4b34409a66042865ca1a37c3ef9bb9bcd2530189ab2f"
                                        },
                                        {
                                            "path":  "toolkit/PNWC.Toolkit.psm1",

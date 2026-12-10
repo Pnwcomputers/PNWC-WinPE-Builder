@@ -1,10 +1,24 @@
 #Requires -Version 5.1
 <# Requires the four checkouts as siblings. Never runs the builder or provisioning. #>
 [CmdletBinding()]
-param([string]$CheckoutRoot)
+param(
+    [string]$CheckoutRoot,
+    # Local candidate development only. CI never passes this switch.
+    [switch]$AllowUnpinnedCheckouts
+)
 $ErrorActionPreference = 'Stop'
 if (-not $CheckoutRoot) { $CheckoutRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent }
 $builder = Split-Path $PSScriptRoot -Parent
+# The workflow refs and the lock are separate pins; prove they name the same
+# commits and that every locked hash matches the committed bytes.
+Import-Module (Join-Path $builder 'src\ToolkitRelease.psm1') -Force
+$lockPath = Join-Path $builder 'data\pnwc-release-lock.json'
+if ($AllowUnpinnedCheckouts) {
+    Write-Warning 'Pinned checkout verification skipped; this run does not validate the release lock.'
+} else {
+    $pins = @(Test-PnwcPinnedCheckouts -LockPath $lockPath -CheckoutRoot $CheckoutRoot)
+    foreach ($pin in $pins) { Write-Host ("Pinned {0} at {1}: {2} locked files match committed blobs." -f $pin.Project, $pin.Commit, $pin.Files) }
+}
 $shell = (Get-Process -Id $PID).Path
 $repos = @('SystemTester','Fix-DriveAccess','DeployWorkstation')
 foreach ($file in @('PNWC.Toolkit.psm1','stage-result.schema.json','Test-PnwcToolkit.ps1')) {

@@ -106,4 +106,55 @@ function Assert-PnwcBuildInputs {
     return $actual
 }
 
-Export-ModuleMember -Function Read-PnwcReleaseLock,Test-PnwcReleaseFiles,Copy-PnwcReleaseFiles,Get-PnwcBuildInputs,Assert-PnwcBuildInputs
+function Invoke-PnwcGitBytes {
+    # Captures raw stdout bytes. PowerShell native pipelines would decode and
+    # re-encode text, and checkouts may apply eol conversion to working files.
+    param([Parameter(Mandatory)][string]$Repository, [Parameter(Mandatory)][string[]]$Arguments)
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = 'git'
+    # Repository passed Get-SafeLocalPath (no quotes/metacharacters); arguments
+    # are fixed verbs plus lock-validated commits and paths.
+    $info.Arguments = '-C "' + $Repository + '" ' + ($Arguments -join ' ')
+    $info.UseShellExecute = $false; $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $buffer = New-Object IO.MemoryStream
+        $process.StandardOutput.BaseStream.CopyTo($buffer)
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) { throw ('git {0} failed with exit {1}: {2}' -f $Arguments[0], $process.ExitCode, $stderr.Result.Trim()) }
+        return ,$buffer.ToArray()
+    } finally { $process.Dispose() }
+}
+
+function Test-PnwcPinnedCheckouts {
+    <#
+    Proves that sibling checkouts are the exact commits named by the lock and
+    that every locked SHA-256 matches the committed blob bytes. Read-only git
+    plumbing (rev-parse, cat-file); nothing is fetched, built or executed.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$LockPath, [Parameter(Mandatory)][string]$CheckoutRoot)
+    $lock = Read-PnwcReleaseLock $LockPath
+    $root = Get-SafeLocalPath $CheckoutRoot
+    Assert-NoReparsePath $root
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($project in $lock.projects) {
+            $checkout = Join-Path $root $project.name
+            Assert-NoReparsePath $checkout
+            if (-not (Test-Path -LiteralPath (Join-Path $checkout '.git'))) { throw "Pinned checkout missing: $($project.name)" }
+            $head = [Text.Encoding]::ASCII.GetString((Invoke-PnwcGitBytes $checkout @('rev-parse', '--verify', 'HEAD^{commit}'))).Trim()
+            if ($head -ine $project.commit) { throw "Checkout $($project.name) is at $head; the lock pins $($project.commit)." }
+            foreach ($file in $project.files) {
+                $bytes = Invoke-PnwcGitBytes $checkout @('cat-file', 'blob', ($project.commit + ':' + $file.path))
+                $actual = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '')
+                if ($actual -ine $file.sha256) { throw "Locked SHA-256 differs from the pinned blob: $($project.name)/$($file.path)" }
+            }
+            [pscustomobject]@{ Project = $project.name; Commit = $head; Files = @($project.files).Count }
+        }
+    } finally { $sha.Dispose() }
+}
+
+Export-ModuleMember -Function Read-PnwcReleaseLock,Test-PnwcReleaseFiles,Copy-PnwcReleaseFiles,Get-PnwcBuildInputs,Assert-PnwcBuildInputs,Test-PnwcPinnedCheckouts
