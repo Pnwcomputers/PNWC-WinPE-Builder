@@ -294,5 +294,7 @@ CI runs these checks on Windows PowerShell and PowerShell 7 without downloading 
 ## Coordinated candidate workflow
 
 For an ISO-only VMware trial, follow the [VM build and acceptance handoff](docs/VMWARE-VM-TEST.md).
+`Initialize-PnwcVmBench.ps1` prepares the host in one command, and
+`New-PnwcBenchFixture.ps1` creates the synthetic recovery source trees for the bench run.
 
 See the [central technician operations manual](docs/OPERATIONS.md) for shared case IDs, consolidated reports, pinned candidate bundles, exact build-input verification, regression commands and release limits.

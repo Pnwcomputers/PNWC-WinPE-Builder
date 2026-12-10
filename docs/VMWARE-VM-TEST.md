@@ -15,8 +15,35 @@ and [WinPE media instructions](https://learn.microsoft.com/en-us/windows-hardwar
 The preflight checks required files; it does not establish servicing compatibility.
 
 Start from the reviewed builder commit for this handoff. The checked-in release
-lock and ecosystem workflow now pin the **merged** companion commits. Stage
-into a new directory, preserving every helper and contract file:
+lock and ecosystem workflow pin the **merged** companion commits: SystemTester
+`c68406e` (Recovery 1.2.0), Fix-DriveAccess `edc0ddb` (verified recovery 1.1.0)
+and DeployWorkstation `88b1dd9`. CI proves those checkouts match the lock.
+
+### One-command preparation (recommended)
+
+From the builder checkout, in **elevated 64-bit Windows PowerShell 5.1**:
+
+```powershell
+.\Initialize-PnwcVmBench.ps1 -BuildRoot C:\PNWC-VM-Build `
+  -StagingDirectory C:\Reviewed\PNWC-VM `
+  -ManifestPath C:\Reviewed\pnwc-vm-inputs.json
+```
+
+It runs the manual steps below in order and stops at the first failure. It
+stages the pinned bundle into a new directory and re-verifies every hash. It
+creates the empty `Source` folders, captures the input manifest, runs build
+readiness and writes `C:\Reviewed\pnwc-vm-inputs.prep.json`. That prep record
+holds the builder commit, lock hash, pinned commits, manifest hash and the
+readiness result. When readiness passes, it prints the exact
+`Build-PnwcVmIso.ps1` command; otherwise it exits 1. To retry after fixing a
+prerequisite, add `-UseExistingStaging` and choose a new `-ManifestPath`.
+Existing manifests and prep records are never replaced. Nothing is built,
+mounted or booted. Review the manifest and prep record, then run the printed
+build command.
+
+### Manual equivalent
+
+Stage into a new directory, preserving every helper and contract file:
 
 ```powershell
 .\Get-PnwcRelease.ps1 -LockPath .\data\pnwc-release-lock.json `
@@ -94,6 +121,10 @@ confirming that E: is the disposable source and F: the disposable report disk.
 | K: case selection | Select `F:\Cases`, ID `VM-001`; case structure created | NOT RUN |
 | I: case inventory | Succeeds or returns documented partial observations; no conflicting output-parameter error | NOT RUN |
 | O: selected offline drive | Candidate/evidence scopes and limits shown; source/report drive overlap refused | NOT RUN |
+| O: crash dump headers (1.2.0) | `Offline crash dump bug check headers` present; code/parameters for a real dump, or `NoItems`/`Partial` with scope text | NOT RUN |
+| O: shutdown/storage events (1.2.0) | `Offline shutdown, bug check and storage events` collected, or `Unavailable` with the provider error recorded (PE may lack the event provider) | NOT RUN |
+| O: Startup Repair log (1.2.0) | `Offline Startup Repair log tail` shows recent lines or `NoItems`; truncation marked `Partial` | NOT RUN |
+| O: servicing markers (1.2.0) | `Offline servicing markers` lists pending.xml/reboot.xml/CBS.log visibility | NOT RUN |
 | A: Report only | Explicit confirmation; report saved; no Repair/Rescue action | NOT RUN |
 | U: unified case | HTML/JSON/CSV include recorded stages; previous exports preserved | NOT RUN |
 | Providers absent | Unavailable/Partial, never a clean health verdict | NOT RUN |
@@ -110,14 +141,26 @@ for copy semantics; do not label them as genuine crash/event evidence.
 
 From C in PE, the embedded bundle is under `X:\Windows\System32\PNWC`.
 The new copy path remains an explicit command; it is not an automatic menu action.
-Create `E:\FixtureSource` beforehand with a nested text file and an empty file.
+
+Create the synthetic source trees on the disposable source disk first. Do this
+in a disposable full Windows guest, or in PE with the builder checkout on the
+report disk. The generator writes only to a new directory:
+
+```powershell
+.\New-PnwcBenchFixture.ps1 -Destination E:\PNWC-Bench -LargeFileMiB 512
+```
+
+`E:\PNWC-Bench\Default` contains only ordinary files (nested, empty and one
+large random file). `E:\PNWC-Bench\RecordMode` adds a junction
+(`link-to-nested`) and a `Report~1.txt` name. `fixture-hashes.csv` lists the
+SHA-256 of every ordinary file for independent comparison.
 
 ```powershell
 $recovery = 'X:\Windows\System32\PNWC\Fix-DriveAccess\Invoke-VerifiedRecovery.ps1'
-& $recovery -Source E:\FixtureSource `
+& $recovery -Source E:\PNWC-Bench\Default `
   -Destination F:\Cases\VM-001\Recovery\Attempt1 `
   -CaseRoot F:\Cases -CaseId VM-001
-& $recovery -Source E:\FixtureSource `
+& $recovery -Source E:\PNWC-Bench\Default `
   -Destination F:\Cases\VM-001\Recovery\Attempt1 -Resume `
   -CaseRoot F:\Cases -CaseId VM-001
 ```
@@ -132,13 +175,42 @@ $recovery = 'X:\Windows\System32\PNWC\Fix-DriveAccess\Invoke-VerifiedRecovery.ps
   conceal the failure; preserve it and start a separate test destination.
 - Change the source or add a file before resume. Expect source-inventory
   rejection. A failed run is not a current complete snapshot.
-- Verify EFS items and links are refused where the disposable filesystem can
-  supply them. Ordinary readable unnamed streams are the supported scope.
+- Default mode on `RecordMode` must fail before creating a destination (the
+  junction is refused). Then run record mode into a new destination:
+
+  ```powershell
+  & $recovery -Source E:\PNWC-Bench\RecordMode `
+    -Destination F:\Cases\VM-001\Recovery\RecordMode1 `
+    -CaseRoot F:\Cases -CaseId VM-001 -RecordUnsupported
+  $LASTEXITCODE   # expect 10
+  ```
+
+  Expect exit **10**, a `Partial` case stage and a warning naming the manifest.
+  `Inventory.Excluded` should list `link-to-nested` (`ReparsePoint`) and
+  `Report~1.txt` (`UnsupportedName`). Neither is present in the destination;
+  all other files match `fixture-hashes.csv`. A resume without
+  `-RecordUnsupported` must fail with a mode-mismatch message.
+- Locked file: in one PowerShell session, open a fixture without sharing and run
+  record mode into another new destination while the handle is open:
+
+  ```powershell
+  $h = [IO.File]::Open('E:\PNWC-Bench\Default\nested\b.txt', 'Open', 'Read', 'None')
+  & $recovery -Source E:\PNWC-Bench\Default -Destination F:\Cases\VM-001\Recovery\Locked1 `
+    -CaseRoot F:\Cases -CaseId VM-001 -RecordUnsupported
+  $h.Dispose()
+  ```
+
+  Expect `nested\b.txt` recorded as `Unreadable` and exit 10. After the handle
+  is released, a resume of that destination must refuse (source inventory changed).
+- Verify EFS items are refused (default) or recorded as `Encrypted` (record
+  mode) where the disposable filesystem can supply them. Ordinary readable
+  unnamed streams are the supported scope.
 - Record errors from unsupported PE providers, insufficient space or missing
   helpers. Fixture tests passing on full Windows do not validate PE APIs.
 
 Keep the manifest, stage logs and case reports. Report actual exit codes:
-verified recovery uses 0/20/40; Recovery inventory keeps its existing 0/1/2.
+verified recovery uses 0 (success), 10 (partial, record mode), 20 (failure)
+and 40 (declined); Recovery inventory keeps its existing 0/1/2.
 Contract status/exit meanings are documented in [OPERATIONS.md](OPERATIONS.md).
 
 ## Full Windows deployment handoff
@@ -161,7 +233,7 @@ verification; they are not established by the non-provisioning fixture suite.
 ## Evidence to return
 
 Keep the ISO SHA-256, builder commit, `Logs` directory, release lock, reviewed
-input manifest, entire `VM-001` case, screenshots of any failures and the table
+input manifest and its `.prep.json` record, `fixture-hashes.csv`, entire `VM-001` case, screenshots of any failures and the table
 above with PASS/FAIL/UNAVAILABLE/NOT RUN filled in. Exclude credentials, customer
 data and BitLocker recovery keys. Physical boot, elevated legacy ACL self-tests
 and representative hardware remain later [bench gates](VALIDATION.md).
