@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add `ROADMAP.md` and `TODO.md`: what is proven, what is not, and the next steps
+  in order. Repository checks verify their layout.
+- Repository checks now also fail when a source address in the builder's catalog
+  differs from `data/tools.json`. No builder change.
 - Add `Initialize-PnwcVmBench.ps1`: one-command VM bench host preparation (stage
   and re-verify the pinned bundle, create Source folders, capture the input
   manifest, run readiness, write a `.prep.json` record, print the exact

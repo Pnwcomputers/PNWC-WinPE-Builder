@@ -46,6 +46,7 @@ Make the recovery build process documented, reviewable, and repeatable while kee
 | Prepare USB Or IODD-Style VHD Media | [USB & VHD Output](#usb-and-vhd-output) |
 | Use This Within Incident Response | [Recovery & Incident-Response Integration](./docs/CYBERSECURITY-INTEGRATION.md) |
 | Check Readiness Before Field Use | [Validation Checklist](./docs/VALIDATION.md) |
+| See What's Proven And What Comes Next | [Roadmap](./ROADMAP.md) · [To-Do List](./TODO.md) |
 | Contribute Or Report An Issue | [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md) |
 
 ## 📋 Table Of Contents
