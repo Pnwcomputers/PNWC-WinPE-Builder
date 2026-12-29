@@ -47,3 +47,20 @@ jobs:
         run: ./tests/Invoke-SafetyTests.ps1
       - name: Test VM bench prep and fixtures
         run: ./tests/BenchPrep.Tests.ps1
+      # The repository check compares names, folders and types. This also catches a
+      # changed source address that never reached data/tools.json.
+      - name: Tool list matches the builder
+        run: |
+          ./scripts/Export-ToolInventory.ps1
+          git diff --exit-code -- data/tools.json
+  roadmap:
+    name: Roadmap layout
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check ROADMAP.md and TODO.md
+        run: python3 .github/scripts/check_roadmap.py
