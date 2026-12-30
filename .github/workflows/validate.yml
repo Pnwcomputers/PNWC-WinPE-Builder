@@ -30,6 +30,8 @@ jobs:
         run: ./tests/Invoke-SafetyTests.ps1
       - name: Test VM bench prep and fixtures
         run: ./tests/BenchPrep.Tests.ps1
+      - name: Test the single-script download helper
+        run: ./tests/GetUtility.Tests.ps1
   powershell-core:
     name: Validate (pwsh)
     runs-on: windows-latest
@@ -47,6 +49,8 @@ jobs:
         run: ./tests/Invoke-SafetyTests.ps1
       - name: Test VM bench prep and fixtures
         run: ./tests/BenchPrep.Tests.ps1
+      - name: Test the single-script download helper
+        run: ./tests/GetUtility.Tests.ps1
       # The repository check compares names, folders and types. This also catches a
       # changed source address that never reached data/tools.json.
       - name: Tool list matches the builder
