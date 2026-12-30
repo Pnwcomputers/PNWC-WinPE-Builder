@@ -1,5 +1,3 @@
-#Requires -Version 5.1
-#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
     Builds an x64 WinPE environment for deployment, recovery and authorized offline triage.
@@ -69,9 +67,14 @@
     SkipDownloads and SkipVentoyExtras; downloaded helper execution is disabled.
 
 .EXAMPLE
-    .\Build-PNWC-PE.ps1 -BootEx                 # full build, uses cached tools where present
-    .\Build-PNWC-PE.ps1 -BootEx -RefreshTools   # re-download every tool
+    .\build-pnwc-winpe.ps1 -BootEx                 # full build, uses cached tools where present
+
+.EXAMPLE
+    .\build-pnwc-winpe.ps1 -BootEx -RefreshTools   # re-download every tool
 #>
+
+#Requires -Version 5.1
+#Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
     [string]$Root      = 'C:\PNWC-PE',
