@@ -45,16 +45,6 @@ New ideas go in as proposals, at the end, marked "proposal" under From.
 - **Done when:** the form has a field for the commit, ADK and add-on versions, firmware mode, Secure Boot, target hardware, manifest and ISO hashes and media type, a pass, fail or blocked rule for each check named in issue #10, and nothing filled in. `tests/Invoke-RepositoryChecks.ps1` passes.
 - **Issue:** none yet
 
-### WINPE-04: The single-script download helper has tests
-
-- **Milestone:** M1
-- **Needs:** nothing
-- **From:** review of Dec 29
-- **Why:** No test runs `Get-PnwcUtility.ps1`. The README's validation gate asks for a check of its refusals.
-- **Where:** a new `tests/GetUtility.Tests.ps1`, `.github/workflows/validate.yml`
-- **Done when:** tests that never use the network show that a wrong hash, an existing file and a missing folder are refused with no file left behind, and that a matching file is kept. CI runs them in both PowerShell versions.
-- **Issue:** none yet
-
 ### WINPE-05: The pinned scripts are the ones to test
 
 - **Milestone:** M2
@@ -118,3 +108,4 @@ New ideas go in as proposals, at the end, marked "proposal" under From.
 ## Done
 
 - WINPE-00: Roadmap and to-do list in one place, and a check that the tool list matches the builder (Dec 29, 2026)
+- WINPE-04: `Get-PnwcUtility.ps1` has tests for what it refuses and what it keeps, run by CI in both PowerShell versions without the network (Dec 29, 2026)

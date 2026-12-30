@@ -709,6 +709,11 @@ try {
     Set-Content -LiteralPath (Join-Path $Mount 'Windows\System32\PNWC-UtilityManifest.json') -Value $manifestJson -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $LogDir "pnwc-utilities-$Stamp.json") -Value $manifestJson -Encoding UTF8
 
+    # The same ID goes into the image and into Tools\.pnwc-pe below. The launcher
+    # uses only the Tools folder whose ID matches, on ISO, USB and VHD alike.
+    $BuildId = [guid]::NewGuid().ToString('N')
+    Set-Content -LiteralPath (Join-Path $Mount 'Windows\System32\PNWC-BuildId.txt') -Value $BuildId -Encoding Ascii
+
     Write-Step "Writing startnet.cmd + Launcher.ps1"
     $startnet = @'
 @echo off
@@ -722,7 +727,8 @@ start "PNWC-PE Launcher" powershell.exe -NoProfile -ExecutionPolicy Bypass -NoEx
     $launcher = @'
 # PNWC-PE Launcher - runs inside WinPE
 $Host.UI.RawUI.WindowTitle = 'PNWC-PE Launcher'
-$ToolsRoot = $null; $Tools = @(); $LogRoot = 'X:\PNWC-Logs'
+$ToolsRoot = $null; $Tools = @(); $ToolsNotes = @(); $LogRoot = 'X:\PNWC-Logs'
+$BuildIdPath = 'X:\Windows\System32\PNWC-BuildId.txt'
 $Case = $null
 Import-Module 'X:\Windows\System32\PNWC\toolkit\PNWC.Toolkit.psm1' -ErrorAction Stop
 
@@ -744,9 +750,28 @@ function Get-ReportRoot {
 }
 
 function Find-Tools {
-    $script:ToolsRoot = Get-PSDrive -PSProvider FileSystem |
-        ForEach-Object { Join-Path $_.Root 'Tools' } |
-        Where-Object { Test-Path (Join-Path $_ '.pnwc-pe') } | Select-Object -First 1
+    # Only the Tools folder made by the same build as this image is used. The first
+    # line of its marker carries the build ID that is also inside the image.
+    $script:ToolsRoot = $null; $script:ToolsNotes = @()
+    $id = "$(Get-Content -LiteralPath $BuildIdPath -TotalCount 1 -ErrorAction SilentlyContinue)".Trim()
+    $same = @(); $other = @()
+    foreach ($drive in @(Get-PSDrive -PSProvider FileSystem)) {
+        $folder = Join-Path $drive.Root 'Tools'
+        $marker = Join-Path $folder '.pnwc-pe'
+        if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { continue }
+        $links = @(Get-Item -LiteralPath $folder, $marker -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })
+        $line = "$(Get-Content -LiteralPath $marker -TotalCount 1 -ErrorAction SilentlyContinue)".Trim()
+        if ($id -match '^[0-9a-f]{32}$' -and $line -ceq "PNWC-PE build $id" -and $links.Count -eq 0) { $same += $folder }
+        else { $other += $folder }
+    }
+    if ($same.Count -eq 1) { $script:ToolsRoot = $same[0] }
+    elseif ($same.Count -gt 1) {
+        $script:ToolsNotes += "This build's tools are on more than one drive: $($same -join ', '). Remove all but one, then press T."
+    } else {
+        $script:ToolsNotes += 'No Tools folder from this build was found, so no external tools are offered.'
+    }
+    if ($other.Count) { $script:ToolsNotes += "Not used, not from this build: $($other -join ', ')" }
     $script:Tools = @()
     if ($script:ToolsRoot -and (Test-Path "$($script:ToolsRoot)\tools.csv")) { $script:Tools = Import-Csv "$($script:ToolsRoot)\tools.csv" }
     $script:LogRoot = 'X:\PNWC-Logs'
@@ -796,6 +821,7 @@ while ($true) {
     Clear-Host
     Write-Host '  PNWC-PE  |  Pacific Northwest Computers' -ForegroundColor Cyan
     Write-Host ("  Tools: {0}   Logs: {1}" -f ($(if ($ToolsRoot) { $ToolsRoot } else { 'NOT FOUND - press T' })), $LogRoot) -ForegroundColor DarkGray
+    foreach ($note in $ToolsNotes) { Write-Host "  $note" -ForegroundColor Yellow }
     $i = 0; $map = @{}
     foreach ($g in ($Tools | Group-Object Category | Sort-Object Name)) {
         Write-Host "`n  [$($g.Name)]" -ForegroundColor Yellow
@@ -933,7 +959,7 @@ if (Get-ChildItem -LiteralPath $ToolsSrc -Recurse -Force |
 }
 robocopy $ToolsSrc $MediaTools /E /NFL /NDL /NJH /NJS /XF '*.pdb' | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
-Set-Content (Join-Path $MediaTools '.pnwc-pe') "Built $(Get-Date -Format s)"
+Set-Content -LiteralPath (Join-Path $MediaTools '.pnwc-pe') -Value @("PNWC-PE build $BuildId", "Built $(Get-Date -Format s)") -Encoding Ascii
 
 $entries = New-Object System.Collections.Generic.List[object]
 function Add-Entry($cat, $name, $path, $toolArgs, $console) {
