@@ -55,7 +55,7 @@ try {
 
     # One disk layout for ISO and USB (Tools at the root), and the VHD data partition, which mirrors the same folder.
     $script:FixtureDrives=@($own); Find-Tools
-    Assert-Launcher ($ToolsRoot -eq $ownTools -and $Tools.Count -eq 1 -and $Tools[0].Name -eq 'own tool') 'Media from this build was not accepted.'
+    Assert-Launcher ($ToolsRoot -eq $ownTools -and @($Tools).Count -eq 1 -and @($Tools)[0].Name -eq 'own tool') 'Media from this build was not accepted.'
     Assert-Launcher ($ToolsNotes.Count -eq 0) 'Matching media needs no note.'
     Assert-Launcher ($LogRoot -eq (Join-Path $own 'PNWC-Logs')) 'Logs must stay on the matching media.'
 
