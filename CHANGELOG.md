@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The launcher uses only the `Tools` folder made by the same build as the image.
+  Each build writes one random ID into both. Other `Tools` folders are named on
+  screen and not used; two drives with the same build's tools have to be reduced to
+  one. Media from older builds is unchanged; after a rebuild, write the USB stick or
+  VHD again. Tested with folders standing in for drives, not on booted media.
 - Add `ROADMAP.md` and `TODO.md`: what is proven, what is not, and the next steps
   in order. Repository checks verify their layout.
 - Repository checks now also fail when a source address in the builder's catalog

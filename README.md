@@ -240,6 +240,14 @@ For an IODD-style virtual disk, choose a **new** `.vhd` file on NTFS or exFAT:
 
 The fixed VHD reserves its entire size and uses a small FAT32 boot partition plus an NTFS tools/data partition. Reusing an existing project VHD requires `-AllowVhdRebuild`; its partition labels/layout must match. Unknown disks are rejected. Back up the VHD before rebuilding.
 
+### Tools Belong To Their Build
+
+Each build puts one random build ID in the image and in `Tools\.pnwc-pe`. The launcher offers only the `Tools` folder whose ID matches, and names any other `Tools` folder it leaves out. ISO, USB and VHD output from one build all carry the same ID.
+
+- Media made with an older builder keeps working as it did, because its image and its `Tools` folder stay together. It doesn't get this check until you rebuild it.
+- A newly built image doesn't use a `Tools` folder from an older build. After a rebuild, write the USB stick or VHD again instead of replacing only `boot.wim` or the ISO.
+- If two connected drives hold the same build's tools, the launcher offers none until you remove one and press **T**.
+
 <a id="options-and-troubleshooting"></a>
 
 ## ⚙️ Options & Troubleshooting
@@ -265,6 +273,7 @@ The script's `Get-Help` is the parameter reference.
 | Missing Storage Or Network Device | Stage the appropriate signed x64 driver and rebuild. |
 | A Tool Will Not Launch | Confirm it is x64, portable, and compatible with WinPE. MSI installation, 32-bit apps, full desktop services, Java, or GPU drivers may be unavailable. |
 | Build Directory Refused | Use a fresh dedicated root. The builder deliberately refuses to delete an unrecognized or redirected build tree. |
+| Launcher Shows No External Tools | The note under the title says why. Use the image and `Tools` folder from the same build, connect only one copy, then press **T**. |
 | No Persistent Logs | ISO media is read-only; logs fall back to `X:\PNWC-Logs` and disappear on reboot. Copy needed logs to an explicitly chosen destination before shutting down. |
 
 <a id="development"></a>

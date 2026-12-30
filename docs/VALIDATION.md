@@ -32,6 +32,7 @@ Record the commit/tag, Windows host build, PowerShell version/bitness, exact ADK
 - [ ] Confirm read-only ISO logs remain in RAM and writable tools media logs stay on that media; copy logs before reboot.
 - [ ] Validate USB rejection cases before testing an expendable removable USB with explicit formatting opt-in. Check FAT32 per-file limits and boot behavior.
 - [ ] Create a new VHD, boot it through the actual IODD/device, then rebuild an owned VHD with explicit opt-in; verify tools and intended retained data. Confirm unknown VHD layouts are rejected.
+- [ ] Boot the ISO, a USB stick and a VHD from one build, each with a second drive attached that holds a `Tools` folder from another build. Confirm the launcher uses its own media, names the other folder and offers nothing from it.
 - [ ] Confirm no licensed payload, customer data, key, or binary image is present in the Git diff or release assets.
 
 ## Known constraints
