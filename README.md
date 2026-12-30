@@ -143,8 +143,6 @@ C:\PNWC-PE\Source\
 
 Commercial entitlements and redistribution rights remain your responsibility.
 
-<a id="usb-and-vhd-output"></a>
-
 ## PNWC technician toolkit workflow
 
 The optional SystemTester and Fix-DriveAccess integrations accept reviewed local
@@ -212,6 +210,8 @@ Before field use, complete an ADK build and boot-test both ISO and writable
 media. Confirm option I appears only when included; verify report generation,
 provider failures, distinct reports across repeated invocations, and rejection
 of a wrong SHA-256. No WinPE runtime verification is claimed yet.
+
+<a id="usb-and-vhd-output"></a>
 
 ## 💾 USB & VHD Output
 
@@ -283,6 +283,8 @@ The script's `Get-Help` is the parameter reference.
 ```powershell
 .\tests\Invoke-RepositoryChecks.ps1
 .\tests\Invoke-SafetyTests.ps1
+.\tests\BenchPrep.Tests.ps1
+.\tests\GetUtility.Tests.ps1
 ```
 
 CI runs these checks on Windows PowerShell and PowerShell 7 without downloading third-party tools, mounting WIMs, or writing boot media. These checks do not replace a complete ADK build, boot test, or third-party tool validation.

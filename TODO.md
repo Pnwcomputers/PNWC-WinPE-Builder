@@ -15,16 +15,6 @@ New ideas go in as proposals, at the end, marked "proposal" under From.
 
 ## Open
 
-### WINPE-01: README links and the builder's help point to the right place
-
-- **Milestone:** M1
-- **Needs:** nothing
-- **From:** review of Dec 29
-- **Why:** The two README links named "USB & VHD Output" jump to the technician toolkit section, because their anchor sits above the wrong heading. The examples in `Get-Help .\build-pnwc-winpe.ps1`, which the README tells people to run first, call a script named `Build-PNWC-PE.ps1` that doesn't exist. The README and CONTRIBUTING.md name two local test scripts, but CI also runs `tests/BenchPrep.Tests.ps1`.
-- **Where:** `README.md`, `build-pnwc-winpe.ps1` (help text only), `CONTRIBUTING.md`
-- **Done when:** the anchor stands above "USB & VHD Output", the help examples use the real file name, both pages list the third script, and `tests/Invoke-RepositoryChecks.ps1` passes.
-- **Issue:** none yet
-
 ### WINPE-02: Launcher warnings stay on screen until a key is pressed
 
 - **Milestone:** M1
@@ -107,5 +97,6 @@ New ideas go in as proposals, at the end, marked "proposal" under From.
 
 ## Done
 
+- WINPE-01: README links and builder help fixed, and BenchPrep listed in local checks (#12)
 - WINPE-00: Roadmap and to-do list in one place, and a check that the tool list matches the builder (Dec 29, 2026)
 - WINPE-04: `Get-PnwcUtility.ps1` has tests for what it refuses and what it keeps, run by CI in both PowerShell versions without the network (Dec 29, 2026)
